@@ -10,6 +10,21 @@
   const lines = [`Frame origin: ${location.origin}`, `Inside iframe: ${window !== window.top}`];
   const status = document.getElementById('status');
   const show = () => { status.textContent = lines.join('\n'); };
+  const android = window.Android;
+  const debug = window.DebugAndroidBridge;
+  lines.push(`Android interface: ${typeof android}`);
+  lines.push(`Android.getPageLocation: ${typeof android?.getPageLocation}`);
+  lines.push(`DebugAndroidBridge: ${typeof debug}`);
+  lines.push(`DebugAndroidBridge.exec: ${typeof debug?.exec}`);
+  if (typeof android?.getPageLocation === 'function') {
+    try {
+      const locationValue = android.getPageLocation();
+      const parsed = new URL(locationValue);
+      lines.push(`Android page location origin: ${parsed.origin}`);
+    } catch (error) {
+      lines.push(`Android page location unavailable: ${error.name}`);
+    }
+  }
   const bridge = window.AndroidBridge;
   lines.push(`AndroidBridge: ${typeof bridge}`);
   lines.push(`requestMessagePort: ${typeof bridge?.requestMessagePort}`);
