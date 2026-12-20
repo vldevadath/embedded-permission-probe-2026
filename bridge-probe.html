@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owned-device Android bridge boundary probe</title>
+<style>body{font:16px system-ui;padding:1rem;background:#fff;color:#111}pre{white-space:pre-wrap}</style>
+<h1>Android bridge boundary probe</h1>
+<p>Checks whether this embedded frame can see Canva's native bridge and receive a native message port. No native service calls, account reads, or network uploads.</p>
+<pre id="status">Starting…</pre>
+<script>
+(async () => {
+  const lines = [`Frame origin: ${location.origin}`, `Inside iframe: ${window !== window.top}`];
+  const status = document.getElementById('status');
+  const show = () => { status.textContent = lines.join('\n'); };
+  const bridge = window.AndroidBridge;
+  lines.push(`AndroidBridge: ${typeof bridge}`);
+  lines.push(`requestMessagePort: ${typeof bridge?.requestMessagePort}`);
+  show();
+  if (typeof bridge?.requestMessagePort !== 'function') return;
+  let ports = 0;
+  window.addEventListener('message', event => {
+    if (!event.ports?.length) return;
+    ports += event.ports.length;
+    lines.push(`Port received in this frame: ${ports}`);
+    event.ports.forEach(port => port.close());
+    show();
+  });
+  try {
+    const id = `owned-bridge-probe-${crypto.randomUUID()}`;
+    const result = bridge.requestMessagePort(id);
+    lines.push(`requestMessagePort returned: ${String(result)}`);
+  } catch (error) {
+    lines.push(`requestMessagePort error: ${error.name}: ${error.message}`);
+  }
+  show();
+  await new Promise(resolve => setTimeout(resolve, 5000));
+  lines.push(`Ports after 5 seconds: ${ports}`);
+  show();
+})();
+</script></html>
