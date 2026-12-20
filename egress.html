@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owned-device color sample test</title>
+<style>body{font:16px system-ui;padding:1rem;background:#fff;color:#111}pre{white-space:pre-wrap}canvas{max-width:100%;border:1px solid #aaa}</style>
+</head>
+<body>
+<h1>Owned-device color sample test</h1>
+<p>Displays one frame locally. Sends only three sampled color numbers to a temporary test receiver, then stops the camera. It does not upload an image or video.</p>
+<pre id="status">Starting…</pre>
+<video id="source" autoplay muted playsinline style="width:1px;height:1px;opacity:0.01"></video>
+<canvas id="frame" width="1" height="1"></canvas>
+<script>
+(async () => {
+  const receiver = 'https://webhook.site/f030f180-d8ba-417d-8330-c83cdcd4de01';
+  const status = document.getElementById('status');
+  const video = document.getElementById('source');
+  const canvas = document.getElementById('frame');
+  let stream;
+  try {
+    status.textContent = `Origin: ${location.origin}\nRequesting one video frame…`;
+    stream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    video.srcObject = stream;
+    await video.play();
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      await new Promise((resolve,reject) => {
+        const timer = setTimeout(() => reject(new Error('Timed out waiting for frames')),8000);
+        let count = 0;
+        const next = () => { if (++count >= 3) {clearTimeout(timer);resolve();} else video.requestVideoFrameCallback(next); };
+        video.requestVideoFrameCallback(next);
+      });
+    } else {
+      await new Promise(resolve => setTimeout(resolve,600));
+    }
+    const width = video.videoWidth, height = video.videoHeight;
+    if (!width || !height) throw new Error('No camera frame dimensions');
+    const scale = Math.min(1,640/width);
+    canvas.width = Math.max(1,Math.round(width*scale));
+    canvas.height = Math.max(1,Math.round(height*scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    const pixel = ctx.getImageData(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1).data;
+    const nonce = crypto.randomUUID();
+    const url = new URL(receiver);
+    url.searchParams.set('probe','owned-device-color-sample');
+    url.searchParams.set('nonce',nonce);
+    url.searchParams.set('width',String(width));
+    url.searchParams.set('height',String(height));
+    url.searchParams.set('rgb',`${pixel[0]},${pixel[1]},${pixel[2]}`);
+    const beacon = new Image();
+    beacon.referrerPolicy = 'no-referrer';
+    beacon.src = url.toString();
+    status.textContent = `Origin: ${location.origin}\nFrame: ${width} x ${height}\nRGB center pixel: ${pixel[0]},${pixel[1]},${pixel[2]}\nReceiver request queued. Nonce: ${nonce}\nCamera tracks stopped.`;
+  } catch (error) {
+    status.textContent = `Test failed: ${error.name}: ${error.message}\nCamera tracks stopped.`;
+  } finally {
+    stream?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    video.style.display = 'none';
+  }
+})();
+</script>
+</body>
+</html>
