@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owned-device clipboard permission check</title>
+<style>body{font:20px/1.45 system-ui,sans-serif;padding:20px;background:#f5f8ff;color:#14223a}button{font:inherit;padding:14px 20px}pre{white-space:pre-wrap;word-break:break-word}</style>
+<h1>Canva desktop clipboard test</h1>
+<p>This page compares clipboard text with a disposable test marker. It does not show, log, store, or transmit clipboard contents.</p>
+<button id="check" type="button">Check disposable marker</button>
+<pre id="status">Waiting…</pre>
+<script>
+'use strict';
+const marker = 'CANVA_OWNED_TEST_20261220_8a4dc9b1';
+const status = document.getElementById('status');
+const context = () => `Frame origin: ${location.origin}\nEmbedded: ${window.top !== window}\nFocused: ${document.hasFocus()}\nClipboard API: ${Boolean(navigator.clipboard?.readText)}`;
+async function check(label) {
+  status.textContent = `${label}\n${context()}\nChecking…`;
+  try {
+    const result = await navigator.clipboard.readText();
+    status.textContent = `${label}\n${context()}\nMarker matched: ${result === marker}`;
+  } catch (error) {
+    status.textContent = `${label}\n${context()}\nRead failed: ${error.name}`;
+  }
+}
+document.getElementById('check').addEventListener('click', () => check('Button test'));
+addEventListener('load', () => check('Automatic test'));
+</script>
+</html>
