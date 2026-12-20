@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One-frame camera test</title>
+<style>
+body { font: 16px system-ui; padding: 1rem; color: #111; background: #fff; }
+#still { display: none; max-width: 100%; height: auto; border: 1px solid #aaa; }
+#status { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>One-frame camera test</h1>
+<p>This page displays one camera frame locally, then stops the camera. Nothing is sent to a server.</p>
+<pre id="status">Starting…</pre>
+<img id="still" alt="One captured camera frame">
+<video id="source" autoplay muted playsinline hidden></video>
+<script>
+(async () => {
+  const status = document.getElementById('status');
+  const still = document.getElementById('still');
+  const video = document.getElementById('source');
+  let stream;
+  let frameDisplayed = false;
+  const say = text => { status.textContent = text; };
+  try {
+    say('Requesting video from this device…');
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Timed out waiting for a frame')), 8000);
+        video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+    }
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) throw new Error('Video frame has no dimensions');
+    const scale = Math.min(1, 640 / width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas unavailable');
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    still.src = canvas.toDataURL('image/png');
+    still.style.display = 'block';
+    frameDisplayed = true;
+    say(`One frame displayed locally: ${width} × ${height}\nCamera tracks stopped.`);
+  } catch (error) {
+    say(`Camera test failed: ${error.name}: ${error.message}\nCamera tracks stopped.`);
+  } finally {
+    stream?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    if (!frameDisplayed) still.style.display = 'none';
+  }
+})();
+</script>
+</body>
+</html>
