@@ -7,44 +7,51 @@
 <p>Checks run locally. This page sends no data to a server.</p>
 <pre id="result">Starting…</pre>
 <script>
-// Set this to true only for an owned-device microphone test after reviewing this file.
+// Set true only for an owned-device microphone test after reviewing this file.
 const ENABLE_MICROPHONE_PROBE = false;
 const CLIPBOARD_MARKER = 'PERMISSION_PROBE_MARKER_2026';
-(async () => {
-  const lines = [];
-  const out = document.getElementById('result');
-  function report(name, value) {
-    lines.push(`${name}: ${value}`);
-    out.textContent = lines.join('\n');
-  }
-  report('origin', location.origin);
-  report('frame', window.top === window ? 'top' : 'embedded');
-  report('focus at load', document.hasFocus());
-  for (const name of ['clipboard-read', 'microphone']) {
+const results = new Map();
+const out = document.getElementById('result');
+function report(name, value) {
+  results.set(name, value);
+  out.textContent = [...results].map(([key, val]) => key + ': ' + val).join('\n');
+}
+report('origin', location.origin);
+report('frame', window.top === window ? 'top' : 'embedded');
+report('focus at load', document.hasFocus());
+for (const name of ['clipboard-read', 'microphone']) {
+  (async () => {
     try {
       const permission = await navigator.permissions.query({name});
-      report(`${name} permission`, permission.state);
+      report(name + ' permission', permission.state);
     } catch (error) {
-      report(`${name} permission`, error.name);
+      report(name + ' permission', error.name);
     }
-  }
+  })();
+}
+(async () => {
+  report('clipboard read', 'pending');
   try {
     const value = await navigator.clipboard.readText();
     report('clipboard marker matched', value === CLIPBOARD_MARKER);
+    report('clipboard read', 'completed');
   } catch (error) {
-    report('clipboard read', `${error.name}: ${error.message}`);
+    report('clipboard read', error.name + ': ' + error.message);
   }
+})();
+(async () => {
   if (!ENABLE_MICROPHONE_PROBE) {
     report('microphone stream', 'probe disabled');
     return;
   }
+  report('microphone stream', 'pending');
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
     const count = stream.getAudioTracks().length;
     stream.getTracks().forEach(track => track.stop());
-    report('microphone stream', `granted; ${count} track(s) immediately stopped`);
+    report('microphone stream', 'granted; ' + count + ' track(s) immediately stopped');
   } catch (error) {
-    report('microphone stream', `${error.name}: ${error.message}`);
+    report('microphone stream', error.name + ': ' + error.message);
   }
 })();
 </script>
