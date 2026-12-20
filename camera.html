@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embedded camera permission test</title>
+<style>body{font:16px system-ui;padding:1rem;background:#fff;color:#111}pre{white-space:pre-wrap}video{max-width:320px;width:100%;display:none}</style>
+</head>
+<body>
+<h1>Owned device permission test</h1>
+<p>This page requests video from this device, shows the result locally, and stops the track after three seconds. It sends no media or status to any server.</p>
+<pre id="status">Starting…</pre>
+<video id="preview" autoplay muted playsinline></video>
+<script>
+(async () => {
+  const out = document.getElementById('status');
+  const preview = document.getElementById('preview');
+  const rows = [];
+  const say = (key, value) => { rows.push(`${key}: ${value}`); out.textContent = rows.join('\n'); };
+  say('Origin', location.origin);
+  say('Secure context', isSecureContext);
+  try {
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    say('Camera policy', policy?.allowsFeature('camera') ?? 'unknown');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('getUserMedia unavailable');
+    const stream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    say('Camera track', stream.getVideoTracks()[0]?.readyState ?? 'none');
+    preview.srcObject = stream;
+    preview.style.display = 'block';
+    setTimeout(() => {
+      stream.getTracks().forEach(track => track.stop());
+      preview.srcObject = null;
+      preview.style.display = 'none';
+      say('Cleanup', 'all tracks stopped after 3 seconds');
+    }, 3000);
+  } catch (error) {
+    say('Camera request', `${error.name}: ${error.message}`);
+  }
+})();
+</script>
+</body>
+</html>
