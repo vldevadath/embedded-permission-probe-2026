@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Embedded permission probe</title>
+<style>body{font:14px system-ui;padding:1rem;background:#fff;color:#111}pre{white-space:pre-wrap}</style>
+<h1>Embedded permission probe</h1>
+<p>Checks run locally. This page sends no data to a server.</p>
+<pre id="result">Starting…</pre>
+<script>
+// Set this to true only for an owned-device microphone test after reviewing this file.
+const ENABLE_MICROPHONE_PROBE = false;
+const CLIPBOARD_MARKER = 'PERMISSION_PROBE_MARKER_2026';
+(async () => {
+  const lines = [];
+  const out = document.getElementById('result');
+  function report(name, value) {
+    lines.push(`${name}: ${value}`);
+    out.textContent = lines.join('\n');
+  }
+  report('origin', location.origin);
+  report('frame', window.top === window ? 'top' : 'embedded');
+  report('focus at load', document.hasFocus());
+  for (const name of ['clipboard-read', 'microphone']) {
+    try {
+      const permission = await navigator.permissions.query({name});
+      report(`${name} permission`, permission.state);
+    } catch (error) {
+      report(`${name} permission`, error.name);
+    }
+  }
+  try {
+    const value = await navigator.clipboard.readText();
+    report('clipboard marker matched', value === CLIPBOARD_MARKER);
+  } catch (error) {
+    report('clipboard read', `${error.name}: ${error.message}`);
+  }
+  if (!ENABLE_MICROPHONE_PROBE) {
+    report('microphone stream', 'probe disabled');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    const count = stream.getAudioTracks().length;
+    stream.getTracks().forEach(track => track.stop());
+    report('microphone stream', `granted; ${count} track(s) immediately stopped`);
+  } catch (error) {
+    report('microphone stream', `${error.name}: ${error.message}`);
+  }
+})();
+</script>
+</html>
