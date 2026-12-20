@@ -19,8 +19,9 @@
   if (typeof android?.getPageLocation === 'function') {
     try {
       const locationValue = android.getPageLocation();
-      const parsed = new URL(locationValue);
-      lines.push(`Android page location origin: ${parsed.origin}`);
+      lines.push(`Android page location value: ${JSON.stringify(locationValue)}`);
+      const parsed = new URL(locationValue, 'https://www.canva.com');
+      lines.push(`Android page location resolved origin: ${parsed.origin}`);
     } catch (error) {
       lines.push(`Android page location unavailable: ${error.name}`);
     }
